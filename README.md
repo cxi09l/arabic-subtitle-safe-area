@@ -1,6 +1,6 @@
 # Arabic Subtitle Safe-Area Preview
 
-[العربية](#العربية) · [Guide sources](docs/sources.html) · [Before/after demo](docs/demo.mp4)
+[Try the live tool](https://cxi09l.github.io/arabic-subtitle-safe-area/) · [العربية](#العربية) · [Guide sources](docs/sources.html) · [Before/after demo](docs/demo.mp4)
 
 See where Arabic subtitles land on a 9:16 video before publishing. Load a local video and a UTF-8 `.srt` or `.vtt`, then click a cue to jump to its time. Amber shows where the caption crosses the current guide. Lift the caption, adjust its size or test a guide for your destination.
 
