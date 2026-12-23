@@ -1,0 +1,71 @@
+import {profiles,clamp,parseCaptions,captionText,crossed,activeAt,primaryDirection,formatClock} from './core.js';
+const $=id=>document.getElementById(id), video=$('video'), frame=$('frame');
+const en={brand:'Subtitle Safe Area',local:'Local only',kicker:'CAPTION QA / 01',heading:'Will your subtitles fit?',intro:'Check where Arabic captions land in a vertical video before you publish.',preview:'Phone preview',guide:'PLACEMENT GUIDE',safeLegend:'Guide boundary',coveredLegend:'Outside guide',settings:'Inputs & guides',sample:'Load sample',video:'Video',captions:'Captions',sampleVideo:'Sample clip',guidePick:'Placement guide',vertical:'Vertical · example overlay',square:'Centered square crop',reelsAd:'Meta Reels ads · bottom 35%',custom:'Custom margins',direction:'Caption direction',auto:'Auto per line',rtl:'Right to left',ltr:'Left to right',top:'Top',right:'Right',bottom:'Bottom',left:'Left',size:'Caption size',bottomOffset:'Lift from bottom',results:'Cue checks',export:'Export CSV',footer:'This checks caption placement, not a platform’s final crop or font rendering.',sources:'Guide sources',verticalNote:'Illustrative guide, not a measured app layout. Edit margins for your own target.',squareNote:'Geometry only: the center square of a 9:16 frame, plus 7% side padding.',reelsAdNote:'Meta’s bottom 35% recommendation for 9:16 Reels ads only. Other UI is not modeled.',customNote:'Percent of the full frame. Right and left are physical screen edges.',fit:'Fits guide',cross:'Crosses guide',visibleEdges:'Current caption crosses:',none:'No cues to check. Import an SRT or VTT file.',cueCount:n=>`${n} cues`,warningCount:n=>`${n} outside guide`,invalid:n=>`Skipped ${n} invalid or empty cue blocks.`,overlap:'Overlapping cues stack in the preview; each cue is measured alone in the list and CSV.',vtt:'WebVTT placement and styling instructions are ignored; this checks the layout you set here.',large:'Use a subtitle file smaller than 1 MB and up to 1,500 cues.',encoding:'Could not read captions as UTF-8. Re-export the file in UTF-8.',badVideo:'Could not play this video. Try an MP4 with H.264 or a format your browser supports.',play:'Play',pause:'Pause',mute:'Mute',unmute:'Unmute',seek:'Seek',sampleError:'Could not load the sample captions.',videoPreview:'Video preview'};
+const ar={brand:'مساحة الترجمة الآمنة',local:'على جهازك فقط',kicker:'فحص الترجمة / ٠١',heading:'هل ترجمتك داخل الإطار؟',intro:'عاين موضع الترجمة العربية على فيديو عمودي قبل النشر.',preview:'معاينة الجوال',guide:'دليل الموضع',safeLegend:'حدود الدليل',coveredLegend:'خارج حدود الدليل',settings:'الملفات وأدلة الموضع',sample:'تحميل المثال',video:'الفيديو',captions:'ملف الترجمة',sampleVideo:'مقطع تجريبي',guidePick:'دليل الموضع',vertical:'عمودي · دليل توضيحي',square:'اقتصاص مربع من المنتصف',reelsAd:'إعلانات ريلز · ٣٥٪ من الأسفل',custom:'هوامش مخصصة',direction:'اتجاه الترجمة',auto:'تلقائي لكل سطر',rtl:'من اليمين إلى اليسار',ltr:'من اليسار إلى اليمين',top:'أعلى',right:'يمين',bottom:'أسفل',left:'يسار',size:'حجم الترجمة',bottomOffset:'الارتفاع عن الأسفل',results:'فحص المقاطع النصية',export:'تصدير CSV',footer:'نفحص موضع الترجمة فقط. قد يختلف الاقتصاص والخط في التطبيق بعد النشر.',sources:'مصادر الأدلة',verticalNote:'دليل توضيحي وليس قياسًا لواجهة تطبيق. عدّل الهوامش حسب وجهة النشر.',squareNote:'مربع هندسي في وسط إطار ٩:١٦، مع هامش ٧٪ على كل جانب.',reelsAdNote:'توصية ميتا لإعلانات ريلز العمودية فقط: اترك ٣٥٪ من الأسفل. لا يشمل الدليل بقية عناصر الواجهة.',customNote:'النسبة من الإطار الكامل. اليمين واليسار بحسب موضعهما الفعلي على الشاشة.',fit:'داخل الدليل',cross:'خارج الدليل',visibleEdges:'الترجمة الحالية تتجاوز:',none:'لا توجد ترجمة لفحصها. استورد ملف SRT أو VTT.',cueCount:n=>`${n} مقاطع نصية`,warningCount:n=>`${n} خارج الدليل`,invalid:n=>`تم تجاوز ${n} مقطع غير صالح أو فارغ.`,overlap:'تظهر المقاطع المتزامنة فوق بعضها في المعاينة. القائمة وملف CSV يقيسان كل مقطع وحده.',vtt:'نتجاهل إعدادات الموضع والتنسيق داخل WebVTT كي نفحص التخطيط الذي تضبطه هنا.',large:'استخدم ملف ترجمة أصغر من ١ ميغابايت وبحد أقصى ١٥٠٠ مقطع.',encoding:'تعذّرت قراءة الترجمة بترميز UTF-8. أعد تصدير الملف بهذا الترميز.',badVideo:'تعذّر تشغيل الفيديو. جرّب MP4 بترميز H.264 أو صيغة يدعمها متصفحك.',play:'تشغيل',pause:'إيقاف مؤقت',mute:'كتم الصوت',unmute:'تشغيل الصوت',seek:'انتقال إلى وقت',sampleError:'تعذّر تحميل الترجمة التجريبية.',videoPreview:'معاينة الفيديو'};
+let lang='en', $t=en, cues=[], guide=profiles.vertical, custom={...guide}, results=new Map(), rows=new Map(), clipURL=null, sampleVideo=true, cueNotice=[], videoNotice='', tick=0, pendingSeek=4, readGeneration=0, seekTo=0;
+const sides=['top','right','bottom','left'];
+function config(){return {profile:$('profile').value,dir:$('direction').value,size:+$('size').value,lift:+$('lift').value};}
+function caption(c,mode){const box=document.createElement('div');box.className='caption-box';box.dataset.cue=c.id;
+  for(const raw of c.text.split('\n')){const line=document.createElement('span');line.className='caption-line';line.textContent=captionText(raw)||' ';line.dir=mode==='auto'?primaryDirection(line.textContent):mode;box.append(line);}return box;
+}
+function distances(rect, f){return {top:(rect.top-f.top)/f.height*100,right:(f.right-rect.right)/f.width*100,bottom:(f.bottom-rect.bottom)/f.height*100,left:(rect.left-f.left)/f.width*100};}
+function drawCaptions(){
+  const current=video.readyState?video.currentTime:seekTo, active=activeAt(cues,current), holder=$('subtitles');
+  const key=active.map(c=>c.id).join(',')+'/'+$('direction').value;
+  if(holder.dataset.key!==key){holder.replaceChildren(...active.map(c=>caption(c,$('direction').value)));holder.dataset.key=key;for(const [id,row] of rows){row.setAttribute('aria-current',String(active.some(c=>c.id===id)));}}
+  const f=frame.getBoundingClientRect();const edges=new Set();if(f.width) for(const el of holder.children){const bad=crossed(distances(el.getBoundingClientRect(),f),guide);el.classList.toggle('warn',bad.length>0);for(const side of bad)edges.add(side);}const check=$('liveCheck');check.hidden=!edges.size;check.textContent=edges.size?`${$t.visibleEdges} ${[...edges].map(s=>$t[s]).join(lang==='ar'?'، ':', ')}`:'';
+  $('transport').value=current;$('time').value=formatClock(current);
+}
+function setNotice(){const messages=[...cueNotice.map(x=>typeof x==='number'?$t.invalid(x):$t[x]),videoNotice&&$t[videoNotice]].filter(Boolean);$('notice').textContent=messages.join(' ');$('notice').hidden=!messages.length;}
+function measure(){
+  const opt=config(); guide=opt.profile==='custom'?custom:profiles[opt.profile];
+  const f=frame.getBoundingClientRect();if(!f.width)return;
+  const font=f.width*opt.size/100, host=$('subtitles'), meter=$('measure');
+  host.style.fontSize=`${font}px`;meter.style.fontSize=`${font}px`;meter.style.width=`${f.width*.9}px`;
+  for(const side of sides)frame.style.setProperty(`--${side}`,`${guide[side]}%`);
+  frame.style.setProperty('--lift',`${opt.lift}%`);
+  $('sizeOut').value=`${opt.size}%`;$('liftOut').value=`${opt.lift}%`;$('marginControls').hidden=opt.profile!=='custom';$('guideNote').textContent=$t[`${opt.profile}Note`];
+  const measurements=cues.map(c=>caption(c,opt.dir));meter.replaceChildren(...measurements);const base=meter.getBoundingClientRect();results=new Map(cues.map((c,i)=>{
+    const r=measurements[i].getBoundingClientRect();return [c.id,crossed({top:100-opt.lift-r.height/f.height*100,right:100-5-(r.right-base.left)/f.width*100,bottom:opt.lift,left:5+(r.left-base.left)/f.width*100},guide)];
+  }));meter.replaceChildren();
+  drawsRows();drawCaptions();
+}
+function drawsRows(){
+  const list=$('cueList'),scroll=list.scrollTop,focused=document.activeElement?.dataset?.row, focusedID=focused?Number(focused):null;
+  rows=new Map();const active=new Set(activeAt(cues,video.readyState?video.currentTime:seekTo).map(c=>c.id));
+  let warns=0,maxEnd=-1,overlap=false;
+  for(const c of cues){
+    const bad=results.get(c.id)||[];if(bad.length)warns++; if(maxEnd>c.start)overlap=true;maxEnd=Math.max(maxEnd,c.end);
+    const row=document.createElement('button');row.type='button';row.className='cue-row';row.dataset.row=c.id;row.setAttribute('aria-current',String(active.has(c.id)));
+    const stamp=document.createElement('span');stamp.className='stamp';stamp.dir='ltr';stamp.textContent=formatClock(c.start).slice(0,-1);
+    const text=document.createElement('span');text.className='cue-text';text.dir='auto';text.textContent=captionText(c.text).replace(/\s+/g,' ');
+    const pill=document.createElement('span');pill.className=`pill ${bad.length?'warn':'ok'}-pill`;pill.textContent=bad.length?$t.cross:$t.fit;
+    row.title=bad.length?`${pill.textContent}: ${bad.map(s=>$t[s]).join(', ')}`:pill.textContent;
+    row.append(stamp,text,pill);row.addEventListener('click',()=>{video.pause();seek(c.start);});rows.set(c.id,row);
+  }
+  $('summary').textContent=cues.length?`${$t.cueCount(cues.length)} · ${$t.warningCount(warns)}${overlap?' · '+$t.overlap:''}`:$t.none;
+  list.replaceChildren(...rows.values());list.scrollTop=scroll;if(focusedID&&rows.has(focusedID))rows.get(focusedID).focus({preventScroll:true});$('export').disabled=!cues.length;
+}
+function requestMeasure(){cancelAnimationFrame(tick);tick=requestAnimationFrame(measure);}
+function seek(t){seekTo=Number(t)||0;if(video.readyState){video.currentTime=clamp(seekTo,0,Number.isFinite(video.duration)?video.duration:seekTo);}else pendingSeek=seekTo;drawCaptions();}
+function updateLang(next){lang=next;$t=next==='ar'?ar:en;document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-l]').forEach(el=>{if(el.id!=='videoName'||sampleVideo)el.textContent=$t[el.dataset.l];});$('lang').textContent=lang==='ar'?'English':'العربية';$('lang').lang=lang==='ar'?'en':'ar';$('transport').setAttribute('aria-label',$t.seek);video.setAttribute('aria-label',$t.videoPreview);for(const side of sides)$(side).setAttribute('aria-label',`${$t[side]} (%)`);syncButtons();setNotice();requestMeasure();}
+function syncButtons(){const paused=video.paused;$('play').textContent=paused?'▶':'Ⅱ';$('play').setAttribute('aria-label',paused?$t.play:$t.pause);$('mute').textContent=video.muted?'♪×':'♪';$('mute').setAttribute('aria-label',video.muted?$t.unmute:$t.mute);}
+function setVideo(src,isSample,name){video.pause();if(clipURL){URL.revokeObjectURL(clipURL);clipURL=null;}if(!isSample)clipURL=src;sampleVideo=isSample;videoNotice='';$('videoName').textContent=isSample?$t.sampleVideo:name;video.src=src;pendingSeek=isSample?4:0;seekTo=pendingSeek;video.load();setNotice();}
+function setCaptions(src,name){const parsed=parseCaptions(src);if(parsed.cues.length>1500){cueNotice=['large'];setNotice();return;}cues=parsed.cues;$('cueName').textContent=name;cueNotice=[];if(parsed.issues.length)cueNotice.push(parsed.issues.length);if(cues.some(c=>c.hasSettings))cueNotice.push('vtt');setNotice();$('subtitles').dataset.key='';requestMeasure();}
+async function sample(loadVideo){const gen=++readGeneration;if(loadVideo){$('videoFile').value='';$('cueFile').value='';setVideo('assets/sample.mp4',true,'');}try{const response=await fetch('examples/example.srt');if(!response.ok)throw new Error();const src=await response.text();if(gen===readGeneration)setCaptions(src,'example.srt');}catch{if(gen===readGeneration){cueNotice=['sampleError'];setNotice();}}}
+$('videoFile').addEventListener('change',e=>{const file=e.target.files[0];if(file)setVideo(URL.createObjectURL(file),false,file.name);});
+$('cueFile').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const gen=++readGeneration;if(file.size>1_000_000){cueNotice=['large'];setNotice();return;}try{const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(gen===readGeneration)setCaptions(text,file.name);}catch{if(gen===readGeneration){cueNotice=['encoding'];setNotice();}}});
+$('lang').addEventListener('click',()=>updateLang(lang==='en'?'ar':'en'));$('demo').addEventListener('click',()=>sample(true));
+$('play').addEventListener('click',()=>{if(video.paused)video.play().catch(()=>{videoNotice='badVideo';setNotice();});else video.pause();});$('mute').addEventListener('click',()=>{video.muted=!video.muted;syncButtons();});
+$('transport').addEventListener('input',e=>seek(e.target.value));
+video.addEventListener('loadedmetadata',()=>{$('transport').max=Number.isFinite(video.duration)?video.duration:0;$('aspect').textContent=video.videoWidth&&video.videoHeight?`9:16 · ${video.videoWidth}×${video.videoHeight}`:'9:16';if(pendingSeek!==null)seek(pendingSeek);pendingSeek=null;drawCaptions();});
+video.addEventListener('error',()=>{videoNotice='badVideo';setNotice();});
+for(const type of ['play','pause','ended','volumechange'])video.addEventListener(type,syncButtons);
+for(const type of ['timeupdate','seeked','loadeddata'])video.addEventListener(type,drawCaptions);
+for(const name of ['profile','direction'])$(name).addEventListener('change',requestMeasure);
+for(const name of ['size','lift'])$(name).addEventListener('input',requestMeasure);
+for(const side of sides){$(side).value=custom[side];$(side).addEventListener('input',()=>{if($(side).value!==''){custom[side]=clamp(+$(side).value,0,45);requestMeasure();}});$(side).addEventListener('change',()=>{$(side).value=custom[side];});}
+function csvCell(value){let s=String(value);if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
+$('export').addEventListener('click',()=>{const opt=config();const keys=['cue','start_seconds','end_seconds','status','outside_edges','text','guide','top_pct','right_pct','bottom_pct','left_pct','direction','size_pct','lift_pct'];const data=cues.map(c=>{const bad=results.get(c.id)||[];return [c.id,c.start,c.end,bad.length?'outside':'inside',bad.join(' '),captionText(c.text),opt.profile,...sides.map(side=>guide[side]),opt.dir,opt.size,opt.lift].map(csvCell).join(',');});const url=URL.createObjectURL(new Blob(['\uFEFF'+[keys.join(','),...data].join('\r\n')],{type:'text/csv;charset=utf-8'}));const anchor=document.createElement('a');anchor.href=url;anchor.download='subtitle-safe-area.csv';anchor.click();setTimeout(()=>URL.revokeObjectURL(url),2000);});
+new ResizeObserver(requestMeasure).observe(frame);updateLang('en');sample(true);
